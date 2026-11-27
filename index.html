@@ -1,1 +1,923 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>本周训练科目打卡</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Google Fonts: Inter & Noto Sans SC -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', '"Noto Sans SC"', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        @keyframes popPulse {
+            0% { transform: scale(0.86); }
+            55% { transform: scale(1.08); }
+            100% { transform: scale(1); }
+        }
+        .animate-pop {
+            animation: popPulse 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+    </style>
+</head>
+<body class="bg-[#F8FAFC] text-slate-800 antialiased min-h-screen flex flex-col selection:bg-emerald-500 selection:text-white">
 
+    <!-- 顶部极简导航栏 -->
+    <header class="bg-white/95 backdrop-blur border-b border-slate-200/90 sticky top-0 z-30">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
+            <!-- 标题 -->
+            <div class="flex items-center gap-2.5 shrink-0">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-600 to-teal-800 flex items-center justify-center text-white shadow-sm">
+                    <i data-lucide="layers" class="w-4 h-4"></i>
+                </div>
+                <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-slate-900">本周训练科目打卡</h1>
+            </div>
+
+            <!-- 周次切换器 (仅保留上周/本周/下周状态，无任何具体日期) -->
+            <div class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200/80">
+                <button onclick="changeWeek(-1)" class="px-2.5 sm:px-3 py-1.5 hover:bg-white hover:shadow-2xs rounded-lg text-slate-600 text-xs font-bold transition-all cursor-pointer flex items-center gap-1">
+                    <i data-lucide="chevron-left" class="w-3.5 h-3.5"></i>
+                    <span>上周</span>
+                </button>
+                <div id="weekDisplayText" class="px-3.5 sm:px-5 text-xs sm:text-sm font-extrabold text-slate-900 text-center min-w-[76px] sm:min-w-[96px]">
+                    本周
+                </div>
+                <button onclick="changeWeek(1)" class="px-2.5 sm:px-3 py-1.5 hover:bg-white hover:shadow-2xs rounded-lg text-slate-600 text-xs font-bold transition-all cursor-pointer flex items-center gap-1">
+                    <span>下周</span>
+                    <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+                </button>
+            </div>
+
+            <!-- 右侧快捷操作 -->
+            <div class="flex items-center gap-2 shrink-0">
+                <button onclick="openResetConfirm()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-600 text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5" title="清空当前周所有点亮格">
+                    <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                    <span class="hidden sm:inline">重置本周</span>
+                </button>
+                <button onclick="copyWeeklyChecklist()" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-colors shadow-2xs flex items-center gap-1.5 cursor-pointer">
+                    <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                    <span class="hidden sm:inline">复制完成摘要</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主容器 -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-5 sm:py-6 space-y-5">
+
+        <!-- 1. 极简总点亮进度卡片 -->
+        <section class="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-2xs">
+            <div class="flex items-end justify-between gap-4 mb-3">
+                <div>
+                    <div class="flex items-center gap-2 mb-1">
+                        <span id="weekBadgeLabel" class="text-xs font-extrabold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md">本周进度</span>
+                        <span class="text-xs font-medium text-slate-400">单格全亮 · 双格分两次点亮</span>
+                    </div>
+                    <div class="flex items-baseline gap-2">
+                        <span class="text-sm sm:text-base font-bold text-slate-700">已全亮达标</span>
+                        <span id="completedSubjectsText" class="text-2xl sm:text-3xl font-black text-emerald-600">0</span>
+                        <span class="text-sm sm:text-base font-bold text-slate-400">/ <span id="totalSubjectsText">15</span> 项</span>
+                        <span id="inProgressHint" class="hidden sm:inline-flex items-center gap-1 ml-2 text-xs font-bold text-teal-700 bg-teal-50 px-2 py-0.5 rounded-full">
+                            另有 <span id="halfDoneCountText">0</span> 项推进中
+                        </span>
+                    </div>
+                </div>
+                <div class="text-right">
+                    <span class="block text-[11px] font-semibold text-slate-400 mb-0.5">总格点亮度</span>
+                    <span id="progressPercentText" class="text-2xl sm:text-3xl font-black text-slate-900">0%</span>
+                </div>
+            </div>
+            <!-- 平滑总进度条 -->
+            <div class="w-full h-3.5 bg-slate-100 rounded-full overflow-hidden p-0.5">
+                <div id="progressBarFill" class="h-full rounded-full bg-gradient-to-r from-emerald-500 via-teal-500 to-emerald-700 transition-all duration-500 ease-out" style="width: 0%"></div>
+            </div>
+        </section>
+
+        <!-- 2. 快捷组合推进栏 & 单/双次调整开关 -->
+        <section class="bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200/90 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <!-- 快捷组合一键推进1格 -->
+            <div class="flex flex-wrap items-center gap-2">
+                <span class="text-xs font-extrabold text-slate-500 flex items-center gap-1.5 mr-1">
+                    <i data-lucide="zap" class="w-3.5 h-3.5 text-amber-500 fill-amber-500"></i>
+                    组合推进 +1格：
+                </span>
+                <button onclick="advanceCombo(['shoulder', 'biceps'], '肩 + 二头')"
+                    class="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-emerald-50 hover:border-emerald-300 hover:text-emerald-800 text-slate-700 text-xs font-bold transition-all cursor-pointer active:scale-95">
+                    肩 + 二头
+                </button>
+                <button onclick="advanceCombo(['chest', 'back', 'triceps'], '胸 + 背 + 三头')"
+                    class="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-emerald-50 hover:border-emerald-300 hover:text-emerald-800 text-slate-700 text-xs font-bold transition-all cursor-pointer active:scale-95">
+                    胸 + 背 + 三头
+                </button>
+                <button onclick="advanceCombo(['upper_abs', 'lower_abs', 'obliques'], '核心全套')"
+                    class="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-emerald-50 hover:border-emerald-300 hover:text-emerald-800 text-slate-700 text-xs font-bold transition-all cursor-pointer active:scale-95">
+                    核心全套
+                </button>
+            </div>
+
+            <!-- 右侧配置模式与新增科目 -->
+            <div class="flex items-center gap-2 self-end md:self-auto">
+                <button id="manageModeBtn" onclick="toggleManageMode()"
+                    class="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5">
+                    <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
+                    <span id="manageModeLabel">调整单/双次</span>
+                </button>
+                <button onclick="openSubjectModal()"
+                    class="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200/80 text-xs font-bold transition-colors cursor-pointer flex items-center gap-1">
+                    <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                    <span>新增科目</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- 3. 视图筛选标签 (全部科目 / 双次重点科目 / 单次科目 / 未完成) -->
+        <section class="flex items-center justify-between gap-4 overflow-x-auto no-scrollbar pb-0.5">
+            <div id="viewFilterTabs" class="flex items-center gap-2">
+                <!-- 动态渲染 -->
+            </div>
+            <div class="hidden lg:flex items-center gap-4 text-xs text-slate-400 shrink-0">
+                <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-xs bg-emerald-500 inline-block"></span><span class="w-2.5 h-2.5 rounded-xs bg-slate-200 inline-block"></span>双次科目分两步点亮</span>
+                <span>· 点击卡片即刻点亮</span>
+            </div>
+        </section>
+
+        <!-- 4. 15 个训练科目大卡片网格 -->
+        <section id="subjectsGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5 sm:gap-4">
+            <!-- 动态渲染 -->
+        </section>
+
+    </main>
+
+    <!-- 新增 / 编辑科目弹窗 -->
+    <div id="subjectModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-2xs p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl border border-slate-100">
+            <div class="flex items-center justify-between mb-4">
+                <h3 id="subjectModalTitle" class="text-base font-extrabold text-slate-900">新增训练科目</h3>
+                <button onclick="closeSubjectModal()" class="w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-400 cursor-pointer">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1.5">科目名称</label>
+                    <input type="text" id="subNameInput" placeholder="例如：划船机、小腿、硬拉" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+
+                <!-- 每周视觉分格数选择 (1格单次 vs 2格双次) -->
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1.5">每周分格模式</label>
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="subSlotsRadio" value="1" class="peer sr-only" checked>
+                            <div class="p-3 rounded-xl border-2 border-slate-200 peer-checked:border-emerald-600 peer-checked:bg-emerald-50/60 transition-all text-center">
+                                <div class="w-10 h-2.5 rounded-full bg-slate-300 peer-checked:bg-emerald-500 mx-auto mb-1.5"></div>
+                                <span class="text-xs font-extrabold text-slate-800 block">单次（1 格）</span>
+                                <span class="text-[11px] text-slate-400">点一次即全亮</span>
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="subSlotsRadio" value="2" class="peer sr-only">
+                            <div class="p-3 rounded-xl border-2 border-slate-200 peer-checked:border-emerald-600 peer-checked:bg-emerald-50/60 transition-all text-center">
+                                <div class="flex items-center justify-center gap-1 mb-1.5">
+                                    <span class="w-5 h-2.5 rounded-full bg-emerald-500"></span>
+                                    <span class="w-5 h-2.5 rounded-full bg-emerald-500"></span>
+                                </div>
+                                <span class="text-xs font-extrabold text-slate-800 block">两次（2 格）</span>
+                                <span class="text-[11px] text-slate-400">左右双胶囊分步亮</span>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 mb-1.5">所属部位</label>
+                        <select id="subCategoryInput" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            <option value="upper">上肢力量</option>
+                            <option value="lower">下肢强化</option>
+                            <option value="cardio">有氧体能</option>
+                            <option value="core">核心稳定</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 mb-1.5">参考负荷标签</label>
+                        <input type="text" id="subLoadInput" placeholder="如 25 / 30 / 40" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                </div>
+
+                <label class="flex items-center gap-2 pt-0.5 cursor-pointer select-none">
+                    <input type="checkbox" id="subHighIntensityInput" class="w-4 h-4 accent-amber-500 rounded">
+                    <span class="text-xs font-bold text-slate-700">高强度重点科目（琥珀橙角标）</span>
+                </label>
+            </div>
+
+            <div class="mt-5 flex items-center gap-2.5">
+                <button onclick="closeSubjectModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer">取消</button>
+                <button onclick="saveSubjectForm()" class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-extrabold cursor-pointer">保存设置</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 自定义重置确认弹窗 -->
+    <div id="resetModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-2xs p-4">
+        <div class="bg-white rounded-2xl max-w-xs w-full p-5 shadow-xl border border-slate-100 text-center">
+            <div class="w-11 h-11 rounded-full bg-rose-50 text-rose-500 flex items-center justify-center mx-auto mb-3">
+                <i data-lucide="rotate-ccw" class="w-5 h-5"></i>
+            </div>
+            <h3 class="text-base font-extrabold text-slate-900">重置当前周所有格？</h3>
+            <p class="text-xs text-slate-500 mt-1.5">将清空当前周已点亮的单格与双格进度，科目的单/双次设定会保留。</p>
+            <div class="mt-5 flex items-center gap-2.5">
+                <button onclick="closeResetConfirm()" class="flex-1 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer">取消</button>
+                <button onclick="confirmResetWeek()" class="flex-1 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold cursor-pointer">确认重置</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 轻量 Toast 提示 -->
+    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 translate-y-2">
+        <div class="bg-slate-900/95 text-white px-4 py-2.5 rounded-xl shadow-lg text-xs sm:text-sm font-semibold flex items-center gap-2">
+            <span id="toastDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <span id="toastMsg">已点亮</span>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * 15 个预设训练科目
+         * slots: 2 -> 本周要做两次 (7项: 肩、二头、三头、胸、背、壶铃、外斜肌 腹横肌)
+         * slots: 1 -> 本周要做一次 (8项: 腿(器械)、腿(哑铃)、6km、HIIT、骑车、上腹、下腹、壶铃农夫走)
+         */
+        const DEFAULT_SUBJECTS = [
+            // 上肢力量 (全部为 2 格双次科目)
+            { id: 'shoulder', name: '肩', category: 'upper', load: '25', slots: 2, highIntensity: false, hidden: false },
+            { id: 'biceps', name: '二头', category: 'upper', load: '25', slots: 2, highIntensity: false, hidden: false },
+            { id: 'triceps', name: '三头', category: 'upper', load: '25', slots: 2, highIntensity: false, hidden: false },
+            { id: 'chest', name: '胸', category: 'upper', load: '25', slots: 2, highIntensity: false, hidden: false },
+            { id: 'back', name: '背', category: 'upper', load: '25', slots: 2, highIntensity: false, hidden: false },
+            // 下肢强化 (单次 1 格 + 高强度)
+            { id: 'legs_machine', name: '腿(器械)', category: 'lower', load: '30', slots: 1, highIntensity: true, hidden: false },
+            { id: 'legs_dumbbell', name: '腿(哑铃)', category: 'lower', load: '30', slots: 1, highIntensity: true, hidden: false },
+            // 有氧体能 (壶铃 2 格，其余 1 格)
+            { id: 'run_6km', name: '6km', category: 'cardio', load: '50', slots: 1, highIntensity: true, hidden: false },
+            { id: 'hiit', name: 'HIIT', category: 'cardio', load: '40', slots: 1, highIntensity: true, hidden: false },
+            { id: 'cycling', name: '骑车', category: 'cardio', load: '30', slots: 1, highIntensity: false, hidden: false },
+            { id: 'kettlebell', name: '壶铃', category: 'cardio', load: '20', slots: 2, highIntensity: false, hidden: false },
+            // 核心稳定 (外斜肌 腹横肌 2 格，其余 1 格)
+            { id: 'upper_abs', name: '上腹', category: 'core', load: '40', slots: 1, highIntensity: false, hidden: false },
+            { id: 'lower_abs', name: '下腹', category: 'core', load: '40', slots: 1, highIntensity: false, hidden: false },
+            { id: 'obliques', name: '外斜肌 腹横肌', category: 'core', load: '40', slots: 2, highIntensity: false, hidden: false },
+            { id: 'farmers_walk', name: '壶铃农夫走', category: 'core', load: '10', slots: 1, highIntensity: false, hidden: false }
+        ];
+
+        const VIEW_FILTERS = [
+            { id: 'all', name: '全部科目' },
+            { id: 'double', name: '双次重点科目' },
+            { id: 'single', name: '单次科目' },
+            { id: 'incomplete', name: '未完成' }
+        ];
+
+        const CATEGORY_META = {
+            upper: { label: '上肢', pill: 'bg-blue-50 text-blue-600' },
+            lower: { label: '下肢', pill: 'bg-indigo-50 text-indigo-600' },
+            cardio: { label: '有氧', pill: 'bg-orange-50 text-orange-600' },
+            core: { label: '核心', pill: 'bg-purple-50 text-purple-600' }
+        };
+
+        let subjects = [];
+        // progressMap: { [subjectId]: 0 | 1 | 2 }
+        let progressMap = {};
+        let weekOffset = 0;
+        let activeFilter = 'all';
+        let isManageMode = false;
+        let editingSubjectId = null;
+
+        function initApp() {
+            loadSubjects();
+            loadWeekProgress();
+            renderAll();
+        }
+
+        // 加载/保存科目配置（slots 单/双格配置永久跨周同步）
+        function loadSubjects() {
+            try {
+                const raw = localStorage.getItem('fittrack_segmented_subjects_v1');
+                subjects = raw ? JSON.parse(raw) : JSON.parse(JSON.stringify(DEFAULT_SUBJECTS));
+            } catch (e) {
+                subjects = JSON.parse(JSON.stringify(DEFAULT_SUBJECTS));
+            }
+        }
+
+        function saveSubjects() {
+            localStorage.setItem('fittrack_segmented_subjects_v1', JSON.stringify(subjects));
+        }
+
+        // 获取目标周键名与纯相对标签（绝不显示具体日历日期）
+        function getWeekMeta(offset) {
+            const now = new Date();
+            const day = now.getDay();
+            const diffToMonday = day === 0 ? -6 : 1 - day;
+            const monday = new Date(now);
+            monday.setDate(now.getDate() + diffToMonday + offset * 7);
+            monday.setHours(0, 0, 0, 0);
+
+            const key = `fittrack_segmented_prog_${monday.getFullYear()}_${String(monday.getMonth() + 1).padStart(2, '0')}_${String(monday.getDate()).padStart(2, '0')}`;
+
+            let label = '本周';
+            if (offset === -1) label = '上周';
+            else if (offset === 1) label = '下周';
+            else if (offset < -1) label = `前 ${Math.abs(offset)} 周`;
+            else if (offset > 1) label = `后 ${offset} 周`;
+
+            return { key, label };
+        }
+
+        function loadWeekProgress() {
+            const meta = getWeekMeta(weekOffset);
+            try {
+                const raw = localStorage.getItem(meta.key);
+                progressMap = raw ? JSON.parse(raw) : {};
+            } catch (e) {
+                progressMap = {};
+            }
+        }
+
+        function saveWeekProgress() {
+            const meta = getWeekMeta(weekOffset);
+            localStorage.setItem(meta.key, JSON.stringify(progressMap));
+        }
+
+        // 获取某个科目在当前周的已点亮格数 (限制在 0 ~ sub.slots)
+        function getLitCount(sub) {
+            const raw = Number(progressMap[sub.id] || 0);
+            return Math.max(0, Math.min(sub.slots, raw));
+        }
+
+        // 切换上周/本周/下周
+        function changeWeek(delta) {
+            weekOffset += delta;
+            loadWeekProgress();
+            renderAll();
+        }
+
+        /**
+         * 核心交互：点击科目卡片推进点亮状态
+         * - 单次科目 (slots=1): 0 (未完成) -> 1 (全亮达标) -> 0 (重置)
+         * - 两次科目 (slots=2): 0 (未完成) -> 1 (第一格点亮/推进态) -> 2 (两格全亮达标) -> 0 (重置清零)
+         */
+        function handleCardClick(id) {
+            if (isManageMode) return;
+            const sub = subjects.find(s => s.id === id);
+            if (!sub) return;
+
+            const current = getLitCount(sub);
+            const next = current >= sub.slots ? 0 : current + 1;
+            progressMap[sub.id] = next;
+            saveWeekProgress();
+            renderAll();
+
+            if (sub.slots === 2) {
+                if (next === 1) {
+                    showToast(`「${sub.name}」已点亮第 1 格（推进中）`, 'half');
+                } else if (next === 2) {
+                    showToast(`「${sub.name}」双格全亮达标！`, 'full');
+                } else {
+                    showToast(`已重置「${sub.name}」`, 'reset');
+                }
+            } else {
+                if (next === 1) {
+                    showToast(`「${sub.name}」已全亮达标！`, 'full');
+                } else {
+                    showToast(`已取消「${sub.name}」`, 'reset');
+                }
+            }
+        }
+
+        // 快捷组合：为组合内未满格的科目各推进 +1 格
+        function advanceCombo(ids, label) {
+            const targets = ids
+                .map(id => subjects.find(s => s.id === id && !s.hidden))
+                .filter(Boolean);
+
+            if (targets.length === 0) return;
+
+            const uncompleted = targets.filter(sub => getLitCount(sub) < sub.slots);
+            if (uncompleted.length === 0) {
+                showToast(`「${label}」本周已全部满格！`, 'full');
+                return;
+            }
+
+            uncompleted.forEach(sub => {
+                progressMap[sub.id] = getLitCount(sub) + 1;
+            });
+
+            saveWeekProgress();
+            renderAll();
+            showToast(`已推进「${label}」各 +1 格`, 'full');
+        }
+
+        // 切换「调整单/双次」配置模式
+        function toggleManageMode() {
+            isManageMode = !isManageMode;
+            const btn = document.getElementById('manageModeBtn');
+            const label = document.getElementById('manageModeLabel');
+            if (isManageMode) {
+                btn.className = 'px-3 py-1.5 rounded-xl border border-amber-500 bg-amber-500 text-white text-xs font-extrabold transition-colors cursor-pointer flex items-center gap-1.5 shadow-2xs';
+                label.textContent = '完成调整';
+            } else {
+                btn.className = 'px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5';
+                label.textContent = '调整单/双次';
+            }
+            renderAll();
+        }
+
+        // 一键切换某个科目的 单次(1格) / 两次(2格) 模式（自动同步到所有周）
+        function toggleSubjectSlots(e, id) {
+            e.stopPropagation();
+            const sub = subjects.find(s => s.id === id);
+            if (!sub) return;
+
+            sub.slots = sub.slots === 2 ? 1 : 2;
+            // 若从双格切回单格且当前进度为2，收拢为1
+            if (sub.slots === 1 && (progressMap[sub.id] || 0) > 1) {
+                progressMap[sub.id] = 1;
+                saveWeekProgress();
+            }
+            saveSubjects();
+            renderAll();
+            showToast(`「${sub.name}」已设为${sub.slots === 2 ? '两次（双格）' : '单次（单格）'}`, 'full');
+        }
+
+        // 隐藏 / 显示科目
+        function toggleSubjectHidden(e, id) {
+            e.stopPropagation();
+            const sub = subjects.find(s => s.id === id);
+            if (!sub) return;
+            sub.hidden = !sub.hidden;
+            saveSubjects();
+            renderAll();
+            showToast(sub.hidden ? `已隐藏「${sub.name}」` : `已恢复显示「${sub.name}」`, 'reset');
+        }
+
+        // 打开新增 / 编辑弹窗
+        function openSubjectModal(e = null, id = null) {
+            if (e) e.stopPropagation();
+            editingSubjectId = id;
+            const titleEl = document.getElementById('subjectModalTitle');
+            const nameInput = document.getElementById('subNameInput');
+            const catInput = document.getElementById('subCategoryInput');
+            const loadInput = document.getElementById('subLoadInput');
+            const hiInput = document.getElementById('subHighIntensityInput');
+            const radios = document.querySelectorAll('input[name="subSlotsRadio"]');
+
+            if (id) {
+                const sub = subjects.find(s => s.id === id);
+                if (!sub) return;
+                titleEl.textContent = '编辑训练科目';
+                nameInput.value = sub.name;
+                catInput.value = sub.category;
+                loadInput.value = sub.load || '';
+                hiInput.checked = !!sub.highIntensity;
+                radios.forEach(r => r.checked = Number(r.value) === sub.slots);
+            } else {
+                titleEl.textContent = '新增训练科目';
+                nameInput.value = '';
+                catInput.value = 'upper';
+                loadInput.value = '25';
+                hiInput.checked = false;
+                radios.forEach(r => r.checked = r.value === '1');
+            }
+
+            const modal = document.getElementById('subjectModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeSubjectModal() {
+            const modal = document.getElementById('subjectModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            editingSubjectId = null;
+        }
+
+        function saveSubjectForm() {
+            const name = document.getElementById('subNameInput').value.trim();
+            if (!name) {
+                showToast('请输入科目名称', 'reset');
+                return;
+            }
+            const category = document.getElementById('subCategoryInput').value;
+            const load = document.getElementById('subLoadInput').value.trim();
+            const highIntensity = document.getElementById('subHighIntensityInput').checked;
+            const selectedRadio = document.querySelector('input[name="subSlotsRadio"]:checked');
+            const slots = selectedRadio ? Number(selectedRadio.value) : 1;
+
+            if (editingSubjectId) {
+                const sub = subjects.find(s => s.id === editingSubjectId);
+                if (sub) {
+                    sub.name = name;
+                    sub.category = category;
+                    sub.load = load;
+                    sub.highIntensity = highIntensity;
+                    sub.slots = slots;
+                    if (slots === 1 && (progressMap[sub.id] || 0) > 1) {
+                        progressMap[sub.id] = 1;
+                        saveWeekProgress();
+                    }
+                }
+                showToast(`已更新「${name}」`, 'full');
+            } else {
+                subjects.push({
+                    id: 'custom_' + Date.now(),
+                    name,
+                    category,
+                    load,
+                    slots,
+                    highIntensity,
+                    hidden: false
+                });
+                showToast(`已新增「${name}」(${slots === 2 ? '双格' : '单格'})`, 'full');
+            }
+
+            saveSubjects();
+            closeSubjectModal();
+            renderAll();
+        }
+
+        // 重置本周确认弹窗
+        function openResetConfirm() {
+            const modal = document.getElementById('resetModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeResetConfirm() {
+            const modal = document.getElementById('resetModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function confirmResetWeek() {
+            progressMap = {};
+            saveWeekProgress();
+            closeResetConfirm();
+            renderAll();
+            showToast('已重置当前周所有格', 'reset');
+        }
+
+        function selectFilter(filterId) {
+            activeFilter = filterId;
+            renderAll();
+        }
+
+        // 渲染全部视图
+        function renderAll() {
+            const meta = getWeekMeta(weekOffset);
+            document.getElementById('weekDisplayText').textContent = meta.label;
+            document.getElementById('weekBadgeLabel').textContent = `${meta.label}进度`;
+
+            const activeSubjects = subjects.filter(s => !s.hidden);
+
+            // 计算总格数与已点亮格数（平滑推进进度条）
+            let totalSlots = 0;
+            let litSlots = 0;
+            let fullDoneSubjects = 0;
+            let halfDoneSubjects = 0;
+
+            activeSubjects.forEach(sub => {
+                const lit = getLitCount(sub);
+                totalSlots += sub.slots;
+                litSlots += lit;
+                if (lit >= sub.slots) {
+                    fullDoneSubjects += 1;
+                } else if (lit > 0) {
+                    halfDoneSubjects += 1;
+                }
+            });
+
+            const pct = totalSlots > 0 ? Math.round((litSlots / totalSlots) * 100) : 0;
+
+            document.getElementById('completedSubjectsText').textContent = fullDoneSubjects;
+            document.getElementById('totalSubjectsText').textContent = activeSubjects.length;
+            document.getElementById('progressPercentText').textContent = `${pct}%`;
+            document.getElementById('progressBarFill').style.width = `${pct}%`;
+
+            const halfHint = document.getElementById('inProgressHint');
+            if (halfDoneSubjects > 0) {
+                halfHint.classList.remove('hidden');
+                halfHint.classList.add('inline-flex');
+                document.getElementById('halfDoneCountText').textContent = halfDoneSubjects;
+            } else {
+                halfHint.classList.add('hidden');
+                halfHint.classList.remove('inline-flex');
+            }
+
+            renderFilterTabs();
+            renderSubjectsGrid();
+            lucide.createIcons();
+        }
+
+        // 渲染顶部筛选标签
+        function renderFilterTabs() {
+            const container = document.getElementById('viewFilterTabs');
+            const pool = isManageMode ? subjects : subjects.filter(s => !s.hidden);
+
+            container.innerHTML = VIEW_FILTERS.map(f => {
+                let count = 0;
+                if (f.id === 'all') count = pool.length;
+                else if (f.id === 'double') count = pool.filter(s => s.slots === 2).length;
+                else if (f.id === 'single') count = pool.filter(s => s.slots === 1).length;
+                else if (f.id === 'incomplete') count = pool.filter(s => getLitCount(s) < s.slots).length;
+
+                const isActive = activeFilter === f.id;
+                return `
+                    <button onclick="selectFilter('${f.id}')"
+                        class="px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all cursor-pointer shrink-0 flex items-center gap-1.5 ${
+                            isActive
+                                ? 'bg-slate-900 text-white shadow-2xs'
+                                : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200/80'
+                        }">
+                        <span>${f.name}</span>
+                        <span class="px-1.5 py-0.2 rounded-full text-[11px] ${isActive ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500'}">${count}</span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        // 渲染 15 个训练科目大卡片（带双分格视觉指示器）
+        function renderSubjectsGrid() {
+            const grid = document.getElementById('subjectsGrid');
+            const pool = isManageMode ? subjects : subjects.filter(s => !s.hidden);
+
+            const filtered = pool.filter(sub => {
+                if (activeFilter === 'double') return sub.slots === 2;
+                if (activeFilter === 'single') return sub.slots === 1;
+                if (activeFilter === 'incomplete') return getLitCount(sub) < sub.slots;
+                return true;
+            });
+
+            if (filtered.length === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-full bg-white rounded-2xl p-10 text-center border border-slate-200/80">
+                        <p class="text-sm font-semibold text-slate-400">当前筛选下暂无科目</p>
+                    </div>
+                `;
+                return;
+            }
+
+            grid.innerHTML = filtered.map(sub => {
+                const lit = getLitCount(sub);
+                const isDouble = sub.slots === 2;
+                const isFull = lit >= sub.slots;
+                const isHalf = isDouble && lit === 1;
+                const meta = CATEGORY_META[sub.category] || CATEGORY_META.upper;
+
+                // 三态视觉层级：
+                // 1. 全亮达标态 (isFull): 深墨绿高对比度渐变卡片
+                // 2. 半满推进态 (isHalf): 浅翡翠绿底色 + 翡翠绿边框 + 左侧背景半铺满效果
+                // 3. 未开始态 (lit === 0): 纯净白底卡片
+                let cardClasses = 'bg-white border-slate-200/90 hover:border-emerald-400 hover:shadow-sm text-slate-800';
+                if (!isManageMode) {
+                    if (isFull) {
+                        cardClasses = 'bg-gradient-to-br from-emerald-600 via-emerald-700 to-teal-900 border-emerald-700 text-white shadow-md shadow-emerald-700/15';
+                    } else if (isHalf) {
+                        cardClasses = 'bg-emerald-50/70 border-emerald-400/90 hover:border-emerald-500 text-slate-900 shadow-2xs';
+                    }
+                } else if (sub.hidden) {
+                    cardClasses = 'bg-slate-100/70 border-dashed border-slate-300 text-slate-400 opacity-70';
+                }
+
+                // 底部视觉分格指示条 (核心亮点：单次 1 根整条，两次 2 枚大号独立胶囊分格)
+                let segmentBarHtml = '';
+                if (isDouble) {
+                    const seg1Class = lit >= 1
+                        ? (isFull ? 'bg-emerald-300 shadow-2xs' : 'bg-emerald-500 shadow-2xs animate-pop')
+                        : 'bg-slate-200/90 group-hover:bg-slate-300';
+                    const seg2Class = lit >= 2
+                        ? 'bg-emerald-300 shadow-2xs animate-pop'
+                        : (isHalf ? 'bg-emerald-200/70 border border-dashed border-emerald-400' : 'bg-slate-200/90 group-hover:bg-slate-300');
+
+                    segmentBarHtml = `
+                        <div class="grid grid-cols-2 gap-2 w-full">
+                            <div class="h-3 rounded-full transition-all duration-300 ${seg1Class}"></div>
+                            <div class="h-3 rounded-full transition-all duration-300 ${seg2Class}"></div>
+                        </div>
+                    `;
+                } else {
+                    const singleSegClass = isFull
+                        ? 'bg-emerald-300 shadow-2xs animate-pop'
+                        : 'bg-slate-200/90 group-hover:bg-slate-300';
+
+                    segmentBarHtml = `
+                        <div class="w-full">
+                            <div class="h-3 w-full rounded-full transition-all duration-300 ${singleSegClass}"></div>
+                        </div>
+                    `;
+                }
+
+                return `
+                    <div onclick="handleCardClick('${sub.id}')"
+                        class="group relative overflow-hidden rounded-2xl p-4 sm:p-5 border transition-all duration-200 select-none flex flex-col justify-between min-h-[156px] sm:min-h-[168px] ${isManageMode ? '' : 'cursor-pointer active:scale-[0.97]'} ${cardClasses}">
+
+                        <!-- 半满推进态时的左侧半格微光背景块 -->
+                        ${(!isManageMode && isHalf) ? `
+                            <div class="absolute inset-y-0 left-0 w-1/2 bg-emerald-500/[0.08] border-r border-dashed border-emerald-300/80 pointer-events-none"></div>
+                        ` : ''}
+
+                        <!-- 顶部标签行：部位标签 + 高强度角标 + 极简 ×2 双次徽标 -->
+                        <div class="relative z-10 flex items-start justify-between gap-1.5">
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                <span class="text-[11px] font-bold px-2 py-0.5 rounded-md ${
+                                    isFull && !isManageMode ? 'bg-white/15 text-emerald-50' : meta.pill
+                                }">
+                                    ${meta.label}
+                                </span>
+
+                                ${isDouble ? `
+                                    <span class="text-[11px] font-black px-1.5 py-0.5 rounded-md tracking-tight ${
+                                        isFull && !isManageMode
+                                            ? 'bg-emerald-400/25 text-emerald-100 border border-emerald-300/30'
+                                            : (isHalf ? 'bg-emerald-600 text-white' : 'bg-slate-900 text-white')
+                                    }">
+                                        ×2
+                                    </span>
+                                ` : ''}
+
+                                ${sub.highIntensity ? `
+                                    <span class="text-[11px] font-extrabold px-1.5 py-0.5 rounded-md flex items-center gap-0.5 ${
+                                        isFull && !isManageMode
+                                            ? 'bg-amber-400 text-slate-950'
+                                            : 'bg-amber-500 text-white'
+                                    }">
+                                        <i data-lucide="flame" class="w-3 h-3 fill-current"></i>高强度
+                                    </span>
+                                ` : ''}
+                            </div>
+
+                            <!-- 右上角状态指示器 或 调整模式快捷开关 -->
+                            ${isManageMode ? `
+                                <div class="flex items-center gap-1 shrink-0">
+                                    <button onclick="openSubjectModal(event, '${sub.id}')" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-blue-100 text-slate-600 hover:text-blue-600 flex items-center justify-center cursor-pointer" title="编辑科目">
+                                        <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                                    </button>
+                                    <button onclick="toggleSubjectHidden(event, '${sub.id}')" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-amber-100 text-slate-600 hover:text-amber-600 flex items-center justify-center cursor-pointer" title="${sub.hidden ? '恢复显示' : '隐藏此科目'}">
+                                        <i data-lucide="${sub.hidden ? 'eye' : 'eye-off'}" class="w-3.5 h-3.5"></i>
+                                    </button>
+                                </div>
+                            ` : `
+                                <div class="w-7 h-7 rounded-full flex items-center justify-center shrink-0 transition-all ${
+                                    isFull
+                                        ? 'bg-white text-emerald-700 shadow-xs animate-pop'
+                                        : (isHalf
+                                            ? 'bg-emerald-500 text-white shadow-2xs animate-pop'
+                                            : 'border-2 border-slate-200 group-hover:border-emerald-400 text-transparent')
+                                }">
+                                    ${isHalf
+                                        ? '<span class="w-2.5 h-2.5 rounded-full bg-white"></span>'
+                                        : '<i data-lucide="check" class="w-4 h-4 stroke-[3]"></i>'
+                                    }
+                                </div>
+                            `}
+                        </div>
+
+                        <!-- 中部：醒目科目大标题 + 轻量负荷参考值 -->
+                        <div class="relative z-10 my-3 flex items-baseline justify-between gap-2">
+                            <h2 class="text-lg sm:text-xl font-black tracking-tight leading-snug ${
+                                isFull && !isManageMode ? 'text-white' : 'text-slate-900'
+                            }">
+                                ${sub.name}
+                            </h2>
+
+                            ${sub.load ? `
+                                <span class="text-xs font-extrabold px-2 py-0.5 rounded-md shrink-0 ${
+                                    isFull && !isManageMode
+                                        ? 'bg-black/25 text-emerald-100'
+                                        : (sub.highIntensity ? 'bg-amber-50 text-amber-700 border border-amber-200/80' : 'bg-slate-100 text-slate-500')
+                                }">
+                                    ${sub.load}
+                                </span>
+                            ` : ''}
+                        </div>
+
+                        <!-- 底部：双格/单格视觉指示条 (管理模式下直接提供一键单/双次切换胶囊) -->
+                        <div class="relative z-10 pt-2.5 border-t ${
+                            isFull && !isManageMode ? 'border-white/15' : 'border-slate-200/70'
+                        }">
+                            ${isManageMode ? `
+                                <button onclick="toggleSubjectSlots(event, '${sub.id}')"
+                                    class="w-full py-1.5 px-2.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer flex items-center justify-between ${
+                                        isDouble
+                                            ? 'bg-emerald-600 text-white hover:bg-emerald-700'
+                                            : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                                    }">
+                                    <span>${isDouble ? '当前：两次 (双格)' : '当前：单次 (单格)'}</span>
+                                    <span class="underline text-[11px] opacity-90">切换</span>
+                                </button>
+                            ` : `
+                                <div class="space-y-1.5">
+                                    ${segmentBarHtml}
+                                    <div class="flex items-center justify-between text-[11px] font-bold">
+                                        <span class="${
+                                            isFull
+                                                ? 'text-emerald-200'
+                                                : (isHalf ? 'text-emerald-700' : 'text-slate-400 group-hover:text-emerald-600')
+                                        }">
+                                            ${isFull ? '已全亮达标' : (isHalf ? '已亮第 1 格 · 再点全亮' : (isDouble ? '需点亮两格' : '点击全亮'))}
+                                        </span>
+                                        <span class="${isFull ? 'text-emerald-200/80' : 'text-slate-400'}">
+                                            ${isDouble ? (isFull ? '●●' : (isHalf ? '●○' : '○○')) : (isFull ? '●' : '○')}
+                                        </span>
+                                    </div>
+                                </div>
+                            `}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // 复制本周纯文本完成摘要（绝不含具体日期）
+        function copyWeeklyChecklist() {
+            const meta = getWeekMeta(weekOffset);
+            const activeSubjects = subjects.filter(s => !s.hidden);
+
+            const fullList = [];
+            const halfList = [];
+            const todoList = [];
+
+            activeSubjects.forEach(sub => {
+                const lit = getLitCount(sub);
+                const tag = sub.slots === 2 ? `${sub.name}(×2)` : sub.name;
+                if (lit >= sub.slots) {
+                    fullList.push(`✅ ${tag}`);
+                } else if (lit > 0) {
+                    halfList.push(`🌗 ${sub.name}(已亮1格/共2格)`);
+                } else {
+                    todoList.push(`⬜ ${tag}`);
+                }
+            });
+
+            let lines = [`${meta.label}训练科目打卡 (${fullList.length}/${activeSubjects.length} 项全亮)：`];
+            lines.push(`已达标：${fullList.length ? fullList.join('、') : '暂无'}`);
+            if (halfList.length > 0) {
+                lines.push(`推进中：${halfList.join('、')}`);
+            }
+            lines.push(`未开始：${todoList.length ? todoList.join('、') : '全部完成 🎉'}`);
+
+            const textarea = document.createElement('textarea');
+            textarea.value = lines.join('\n');
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                showToast(`${meta.label}完成摘要已复制`, 'full');
+            } catch (e) {
+                showToast('复制失败，请手动复制', 'reset');
+            }
+            document.body.removeChild(textarea);
+        }
+
+        // Toast 轻量反馈
+        let toastTimer = null;
+        function showToast(msg, type = 'full') {
+            const toast = document.getElementById('toast');
+            const toastMsg = document.getElementById('toastMsg');
+            const toastDot = document.getElementById('toastDot');
+
+            toastMsg.textContent = msg;
+            if (type === 'full') toastDot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+            else if (type === 'half') toastDot.className = 'w-2 h-2 rounded-full bg-teal-300';
+            else toastDot.className = 'w-2 h-2 rounded-full bg-amber-400';
+
+            toast.classList.remove('opacity-0', 'translate-y-2');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+            }, 1900);
+        }
+
+        window.addEventListener('DOMContentLoaded', initApp);
+    </script>
+</body>
+</html>
